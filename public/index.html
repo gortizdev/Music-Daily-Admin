@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Daily — Admin</title>
+<style>
+  /* Spider-punk theme, mirrored from ../Music-Daily/constants/theme.ts.
+     Chart series colors are darker steps of the app accents, validated with the
+     dataviz palette validator against the card surface (#271443). */
+  :root {
+    color-scheme: dark;
+    --bg:             #110A1F;
+    --surface:        #1B1030;
+    --card:           #271443;
+    --primary:        #FF2EA6;   /* pink */
+    --cyan:           #27D9FF;
+    --yellow:         #F5E100;
+    --green:          #3DFF7A;
+    --red:            #FF4D73;
+    --orange:         #FF7A1E;
+    --purple:         #A06CFF;
+    --blue:           #4DA6FF;
+    --primary-dim:    #4A1D75;
+    --text-primary:   #FFF7FF;
+    --text-secondary: #E4C9FF;
+    --text-muted:     #B89FD7;
+    --row-line:       rgba(255,247,255,0.08);
+    --chart-purple:   #A06CFF;   /* validated series */
+    --chart-orange:   #E5641F;   /* validated series */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    /* faint halftone dots, like the app's poster art */
+    background-image: radial-gradient(rgba(255,247,255,0.045) 1px, transparent 1.5px);
+    background-size: 17px 17px;
+    color: var(--text-primary);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+  a:hover { text-decoration: underline; }
+
+  /* ── Header ── */
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 12px 24px;
+    background: var(--surface);
+    border-bottom: 2px solid #000;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.55);
+    position: sticky; top: 0; z-index: 10;
+  }
+  #logo {
+    width: 38px; height: 38px; border-radius: 9px;
+    border: 2px solid #000; box-shadow: 2px 2px 0 #000;
+  }
+  header h1 {
+    font-size: 19px; font-weight: 900; margin: 0;
+    text-transform: uppercase; letter-spacing: 1.2px;
+    text-shadow: 2px 2px 0 #000;
+  }
+  .admin-chip {
+    display: inline-block; background: var(--yellow); color: #000;
+    font-size: 11px; font-weight: 900; letter-spacing: 1.5px;
+    padding: 2px 9px; border: 2px solid #000; border-radius: 6px;
+    transform: rotate(-2deg); text-shadow: none;
+    margin-left: 4px; vertical-align: 3px;
+  }
+  #refresh-meta { color: var(--text-muted); font-size: 12.5px; margin-left: auto; }
+  #refresh-btn {
+    background: var(--card); border: 2px solid #000; border-radius: 8px;
+    color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 700;
+    padding: 6px 16px; cursor: pointer; box-shadow: 3px 3px 0 #000;
+  }
+  #refresh-btn:hover { background: var(--primary-dim); }
+  #refresh-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+
+  /* ── Tabs: chip + hard shadow, per-tab accent (like the app's tab bar) ── */
+  nav { display: flex; gap: 8px; padding: 14px 24px 4px; flex-wrap: wrap; }
+  nav button {
+    background: var(--surface); border: 2px solid #000; border-radius: 10px;
+    color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    padding: 7px 16px; cursor: pointer; box-shadow: 3px 3px 0 #000;
+  }
+  nav button:hover { color: var(--text-primary); }
+  nav button.active {
+    background: var(--tab-accent); color: #000;
+    transform: translate(1px, 1px); box-shadow: 2px 2px 0 #000;
+  }
+
+  main { padding: 20px 24px 40px; max-width: 1280px; margin: 0 auto; }
+  section[hidden] { display: none; }
+  section { --accent: var(--primary); }
+  .stale { opacity: 0.55; transition: opacity 0.15s; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card); border: 2px solid #000;
+    border-radius: 14px; padding: 18px 20px; margin-bottom: 22px;
+    box-shadow: 5px 5px 0 rgba(0,0,0,0.85);
+  }
+
+  /* Sticker title: bold caps on a tilted accent strip with a hard black edge */
+  .sticker { display: inline-block; position: relative; margin: 0 0 16px; }
+  .sticker .strip {
+    position: absolute; left: -7px; right: -9px; bottom: 1px; height: 52%;
+    background: var(--accent); border: 2px solid #000;
+    transform: rotate(-1.2deg);
+  }
+  .sticker .txt {
+    position: relative; font-size: 15px; font-weight: 900;
+    text-transform: uppercase; letter-spacing: 1.4px;
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  /* ── Stat tiles ── */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+           gap: 16px; margin-bottom: 22px; }
+  .tile {
+    background: var(--card); border: 2px solid #000; border-radius: 14px;
+    padding: 14px 18px 12px; box-shadow: 4px 4px 0 rgba(0,0,0,0.85);
+    border-top: 6px solid var(--accent);
+  }
+  .tile .label { color: var(--text-muted); font-size: 11px; font-weight: 700;
+                 text-transform: uppercase; letter-spacing: 1px; }
+  .tile .value { font-size: 32px; font-weight: 900; margin-top: 2px;
+                 text-shadow: 2px 2px 0 #000; }
+
+  /* ── Status pills: icon + label on a loud chip, never color alone ── */
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 2px solid #000; border-radius: 999px;
+    padding: 3px 12px; font-size: 12px; font-weight: 800; color: #000;
+    box-shadow: 2px 2px 0 #000; background: var(--text-muted);
+  }
+  .pill.good { background: var(--green); }
+  .pill.warning { background: var(--yellow); }
+  .pill.critical { background: var(--red); }
+  .pill .ic { font-size: 12px; line-height: 1; }
+
+  .health-row { display: flex; gap: 26px; flex-wrap: wrap; }
+  .health-item { display: flex; flex-direction: column; gap: 8px; }
+  .health-item .hl { color: var(--text-muted); font-size: 12px; font-weight: 700;
+                     text-transform: uppercase; letter-spacing: 0.8px; }
+
+  /* ── Tables ── */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--row-line); }
+  th { color: var(--text-muted); font-weight: 800; font-size: 11px;
+       text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(255,247,255,0.03); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--text-secondary); }
+  .muted { color: var(--text-muted); }
+  .secondary { color: var(--text-secondary); }
+  code {
+    font: 12.5px/1.4 ui-monospace, Consolas, monospace;
+    background: rgba(0,0,0,0.35); border: 1px solid rgba(0,0,0,0.6);
+    border-radius: 5px; padding: 1px 6px; color: var(--cyan);
+  }
+
+  /* ── Photos ── */
+  .art { border: 2px solid #000; border-radius: 6px; object-fit: cover; background: var(--primary-dim); }
+  .art-sm { width: 30px; height: 30px; flex: none; }
+  .song-cell { display: flex; align-items: center; gap: 9px; }
+
+  /* ── Genre cards (Daily Picks) ── */
+  .genre-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; }
+  .genre-card {
+    background: var(--surface); border: 2px solid #000; border-radius: 12px;
+    padding: 10px; box-shadow: 4px 4px 0 rgba(0,0,0,0.85);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .genre-card .cover { width: 100%; aspect-ratio: 1; border: 2px solid #000;
+                       border-radius: 8px; object-fit: cover; background: var(--primary-dim); }
+  .genre-chip {
+    align-self: flex-start; color: #000; font-size: 10px; font-weight: 900;
+    text-transform: uppercase; letter-spacing: 1px;
+    padding: 1px 8px; border: 2px solid #000; border-radius: 5px;
+    transform: rotate(-1.5deg); box-shadow: 2px 2px 0 #000;
+  }
+  .genre-card .t { font-weight: 800; font-size: 13.5px; line-height: 1.25; }
+  .genre-card .a { color: var(--text-secondary); font-size: 12.5px; }
+  .genre-card a { font-size: 12px; }
+  .stars { font-size: 12.5px; color: var(--text-secondary); }
+  .stars .glyph { color: var(--yellow); }
+
+  /* ── Bracket ── */
+  .round-title { color: var(--text-muted); font-size: 11px; font-weight: 900;
+                 text-transform: uppercase; letter-spacing: 1.5px; margin: 18px 0 10px; }
+  .matchup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+  .matchup { background: var(--surface); border: 2px solid #000; border-radius: 12px;
+             padding: 12px 14px; box-shadow: 4px 4px 0 rgba(0,0,0,0.85); }
+  .entrant { display: flex; gap: 10px; padding: 7px 0; align-items: flex-start; }
+  .entrant .info { flex: 1; min-width: 0; }
+  .entrant .who { font-weight: 800; font-size: 13.5px; }
+  .entrant .song { color: var(--text-secondary); font-size: 12.5px;
+                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .votebar-wrap { display: flex; align-items: center; gap: 8px; height: 15px; margin-top: 3px; }
+  .votebar-track { flex: 1; height: 10px; position: relative;
+                   background: rgba(0,0,0,0.35); border-radius: 0 4px 4px 0; }
+  .votebar {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background: var(--chart-orange);
+    border-radius: 0 4px 4px 0;   /* square at baseline (left), 4px rounded data-end */
+    min-width: 2px;
+  }
+  .votebar-val { font-size: 12px; color: var(--text-primary); font-weight: 700;
+                 font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+  .win-ic { color: var(--green); font-weight: 900; text-shadow: 1px 1px 0 #000; }
+  .vs-rule { border: none; border-top: 2px dashed rgba(255,247,255,0.15); margin: 2px 0; }
+
+  .bot-badge {
+    display: inline-block; background: var(--yellow); color: #000;
+    border: 2px solid #000; border-radius: 5px;
+    font-size: 10px; font-weight: 900; letter-spacing: 0.8px;
+    padding: 0 6px; margin-left: 7px; transform: rotate(-1.5deg);
+  }
+
+  /* ── Groups ── */
+  .group-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .group-emoji { font-size: 24px; }
+  .group-meta { color: var(--text-muted); font-size: 12.5px; margin: 4px 0 10px; }
+  .member-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .member-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--surface); border: 2px solid #000; border-radius: 999px;
+    padding: 2px 11px 2px 3px; font-size: 12.5px; font-weight: 700;
+  }
+  .queue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+                gap: 14px; margin-top: 14px; }
+  .queue-block { background: var(--surface); border: 2px solid #000; border-radius: 12px;
+                 padding: 12px 14px; box-shadow: 4px 4px 0 rgba(0,0,0,0.85); }
+  .queue-block .qb-head { display: flex; align-items: center; justify-content: space-between;
+                          gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .queue-block .qb-title { font-size: 11px; font-weight: 900; text-transform: uppercase;
+                           letter-spacing: 1.2px; color: var(--text-muted); }
+  .qb-counts { color: var(--text-secondary); font-size: 12.5px; margin-bottom: 8px; }
+  .qb-sub { color: var(--text-muted); font-size: 10.5px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 1px; margin: 9px 0 4px; }
+  .slot-row { display: flex; justify-content: space-between; align-items: center;
+              gap: 10px; font-size: 12.5px; padding: 2px 0; }
+  .slot-row .when { color: var(--text-muted); white-space: nowrap; }
+  .live-word { color: var(--green); font-weight: 800; }
+  .missed-word { color: var(--red); font-weight: 800; }
+
+  /* Queue-edit controls */
+  .qb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btn {
+    background: var(--card); border: 2px solid #000; border-radius: 7px;
+    color: var(--text-primary); font: inherit; font-size: 11.5px; font-weight: 800;
+    padding: 3px 11px; cursor: pointer; box-shadow: 2px 2px 0 #000;
+  }
+  .btn:hover:not(:disabled) { background: var(--primary-dim); }
+  .btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn.danger { background: var(--red); color: #000; }
+  .btn.danger:hover:not(:disabled) { background: #ff6b8a; }
+  .slot-del {
+    background: none; border: none; color: var(--text-muted); cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 900; padding: 0 4px; line-height: 1;
+  }
+  .slot-del:hover { color: var(--red); }
+
+  /* ── Soundbyte answer card ── */
+  .answer { display: flex; gap: 18px; align-items: center; }
+  .answer img {
+    width: 96px; height: 96px; border-radius: 10px; object-fit: cover;
+    border: 2px solid #000; box-shadow: 4px 4px 0 #000; transform: rotate(-2deg);
+  }
+  .answer .t { font-size: 19px; font-weight: 900; text-shadow: 2px 2px 0 #000; }
+  .answer .a { color: var(--text-secondary); font-weight: 600; }
+  .answer .p {
+    display: inline-block; margin-top: 7px; background: var(--purple); color: #000;
+    font-size: 11px; font-weight: 900; letter-spacing: 1px;
+    padding: 1px 9px; border: 2px solid #000; border-radius: 5px;
+    transform: rotate(-1.5deg); box-shadow: 2px 2px 0 #000;
+  }
+
+  /* ── Guess distribution chart ── */
+  .dist-chart { display: flex; align-items: flex-end; gap: 20px; height: 190px;
+                padding: 8px 8px 0; max-width: 460px; }
+  .dist-col { flex: 1; display: flex; flex-direction: column; align-items: center;
+              justify-content: flex-end; height: 100%; }
+  .dist-val { font-size: 12.5px; color: var(--text-primary); font-weight: 700;
+              margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .dist-bar { width: 22px; background: var(--chart-purple);
+              border-radius: 4px 4px 0 0; }      /* rounded data-end, square baseline */
+  .dist-bar.fail { background: var(--text-muted); }
+  .dist-bar.blue { background: #3987E5; }        /* validated on card surface */
+  .setup-steps { margin: 6px 0 0; padding-left: 22px; color: var(--text-secondary); }
+  .setup-steps li { margin: 5px 0; }
+  .dist-col:hover .dist-bar { filter: brightness(1.2); }
+  .dist-axis { display: flex; gap: 20px; max-width: 460px; padding: 0 8px;
+               border-top: 2px solid rgba(255,247,255,0.22); }
+  .dist-axis span { flex: 1; text-align: center; color: var(--text-muted);
+                    font-size: 12px; font-weight: 700; padding-top: 5px; }
+
+  /* ── Avatars ── */
+  .avatar, .avatar-fallback {
+    width: 28px; height: 28px; border-radius: 50%; flex: none; border: 2px solid #000;
+  }
+  .avatar { object-fit: cover; }
+  .avatar-fallback { display: inline-flex; align-items: center; justify-content: center;
+                     color: #000; font-size: 12px; font-weight: 900; }
+  .user-cell { display: flex; align-items: center; gap: 10px; }
+  .user-cell .un { color: var(--text-muted); font-size: 12px; }
+
+  /* ── Tooltip ── */
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 50; display: none;
+    background: var(--surface); border: 2px solid #000; border-radius: 8px;
+    padding: 6px 11px; font-size: 12.5px; box-shadow: 3px 3px 0 #000;
+  }
+  #tooltip .tv { font-weight: 800; }
+  #tooltip .tl { color: var(--text-secondary); }
+
+  .empty { color: var(--text-muted); padding: 8px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <img id="logo" src="/logo.png" alt="">
+  <h1>Music Daily<span class="admin-chip">Admin</span></h1>
+  <span id="refresh-meta">Loading…</span>
+  <button id="refresh-btn" type="button">Refresh</button>
+</header>
+
+<nav id="tabs"></nav>
+
+<main>
+  <section id="tab-overview" style="--accent:#FF2EA6"></section>
+  <section id="tab-picks" style="--accent:#3DFF7A" hidden></section>
+  <section id="tab-groups" style="--accent:#F5E100" hidden></section>
+  <section id="tab-bracket" style="--accent:#FF7A1E" hidden></section>
+  <section id="tab-soundbyte" style="--accent:#A06CFF" hidden></section>
+  <section id="tab-users" style="--accent:#4DA6FF" hidden></section>
+  <section id="tab-analytics" style="--accent:#27D9FF" hidden></section>
+</main>
+
+<div id="tooltip"></div>
+
+<script>
+'use strict';
+
+// ─── DOM helpers (textContent only — labels are untrusted data) ─────────────
+function el(tag, attrs, ...children) {
+  const n = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const c of children) {
+    if (c == null) continue;
+    n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return n;
+}
+
+// Section title in the app's poster style: caps on a tilted accent strip.
+function sticker(text) {
+  return el('h2', { class: 'sticker' },
+    el('span', { class: 'strip', 'aria-hidden': 'true' }),
+    el('span', { class: 'txt', text }));
+}
+
+// ─── Formatting (all timestamps rendered in ET) ─────────────────────────────
+const ET = 'America/New_York';
+const fmtNum = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
+const fmtPct = (r) => (r == null ? '—' : `${Math.round(r * 100)}%`);
+function fmtDateTime(ms) {
+  if (ms == null) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: ET, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  }).format(ms);
+}
+function fmtDate(ms) {
+  if (ms == null) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: ET, month: 'short', day: 'numeric', year: 'numeric',
+  }).format(ms);
+}
+function fmtTime(ms) {
+  if (ms == null) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: ET, hour: 'numeric', minute: '2-digit',
+  }).format(ms);
+}
+function fmtDayKey(key) {
+  if (!key) return '—';
+  const [y, m, d] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric',
+  }).format(Date.UTC(y, m - 1, d));
+}
+function fmtCountdown(ms) {
+  const diff = ms - Date.now();
+  if (diff <= 0) return 'ended';
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+// Status pill: icon + label, never color alone.
+function pill(kind, icon, label) {
+  return el('span', { class: `pill ${kind}` },
+    el('span', { class: 'ic', 'aria-hidden': 'true', text: icon }),
+    el('span', { text: label }));
+}
+
+// ─── Tooltip (per-mark hover) ───────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+function attachTooltip(node, getLines) {
+  node.addEventListener('pointermove', (e) => {
+    tooltip.replaceChildren(...getLines().map(([cls, text]) =>
+      el('div', { class: cls, text })));
+    tooltip.style.display = 'block';
+    const pad = 12;
+    let x = e.clientX + pad, y = e.clientY + pad;
+    const r = tooltip.getBoundingClientRect();
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    tooltip.style.left = `${x}px`;
+    tooltip.style.top = `${y}px`;
+  });
+  node.addEventListener('pointerleave', () => { tooltip.style.display = 'none'; });
+}
+
+// ─── Photos ─────────────────────────────────────────────────────────────────
+// Curated app swatches (constants/theme.ts cardPalette) — avatars & genre chips.
+const CARD_PALETTE = ['#F5E100','#27D9FF','#FF2EA6','#3DFF7A','#FF4D73','#FF7A1E','#A06CFF','#4DA6FF'];
+
+function avatar(photoURL, name) {
+  if (photoURL) {
+    const img = el('img', { class: 'avatar', src: photoURL, alt: '', referrerpolicy: 'no-referrer' });
+    img.addEventListener('error', () => img.replaceWith(initialCircle(name)));
+    return img;
+  }
+  return initialCircle(name);
+}
+function initialCircle(name) {
+  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+  let h = 0;
+  for (const ch of (name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const c = el('span', { class: 'avatar-fallback', text: initial });
+  c.style.background = CARD_PALETTE[h % CARD_PALETTE.length];
+  return c;
+}
+
+// Small album-art thumb; hides itself if the image fails.
+function artThumb(url, size = 'art-sm') {
+  if (!url) return null;
+  const img = el('img', { class: `art ${size}`, src: url, alt: '', referrerpolicy: 'no-referrer' });
+  img.addEventListener('error', () => img.remove());
+  return img;
+}
+
+// Daily-picks artwork via the server's Spotify oEmbed proxy, cached client-side.
+const artCache = new Map();
+function loadPickArt(img, spotifyId) {
+  if (!spotifyId) return;
+  if (!artCache.has(spotifyId)) {
+    artCache.set(spotifyId, fetch(`/api/artwork?id=${encodeURIComponent(spotifyId)}`)
+      .then((r) => r.json()).then((j) => j.thumbnail).catch(() => null));
+  }
+  artCache.get(spotifyId).then((url) => { if (url) img.src = url; });
+}
+
+// ─── Tabs (chip style with per-tab accents, like the app's tab bar) ─────────
+const TABS = [
+  ['overview', 'Overview', '#FF2EA6'], ['picks', 'Daily Picks', '#3DFF7A'],
+  ['groups', 'Groups', '#F5E100'], ['bracket', 'Bracket', '#FF7A1E'],
+  ['soundbyte', 'Soundbyte', '#A06CFF'], ['users', 'Users', '#4DA6FF'],
+  ['analytics', 'Analytics', '#27D9FF'],
+];
+let activeTab = 'overview';
+const nav = document.getElementById('tabs');
+for (const [id, label, accent] of TABS) {
+  const b = el('button', { type: 'button', 'data-tab': id, text: label,
+    onclick: () => selectTab(id) });
+  b.style.setProperty('--tab-accent', accent);
+  nav.append(b);
+}
+function selectTab(id) {
+  activeTab = id;
+  for (const b of nav.children) b.classList.toggle('active', b.dataset.tab === id);
+  for (const [tid] of TABS) document.getElementById(`tab-${tid}`).hidden = tid !== id;
+}
+selectTab('overview');
+
+// ─── Data loading ───────────────────────────────────────────────────────────
+const state = {};
+async function getJSON(path) {
+  const res = await fetch(path);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || `${path} → ${res.status}`);
+  return body;
+}
+
+async function refresh() {
+  const main = document.querySelector('main');
+  main.classList.add('stale');       // hold previous render at reduced opacity
+  const meta = document.getElementById('refresh-meta');
+  try {
+    const [summary, picks, bracket, soundbyte, users, functions, groups, analytics] =
+      await Promise.all([
+        getJSON('/api/summary'), getJSON('/api/daily-picks?days=7'),
+        getJSON('/api/bracket'), getJSON('/api/soundbyte?days=7'), getJSON('/api/users'),
+        // Tolerate a server that predates these endpoints (needs an npm-start restart).
+        getJSON('/api/functions').catch(() => null),
+        getJSON('/api/groups').catch(() => null),
+        getJSON('/api/analytics').catch(() => null),
+      ]);
+    Object.assign(state, { summary, picks, bracket, soundbyte, users, functions, groups, analytics });
+    renderAll();
+    meta.textContent = `Last refreshed ${fmtTime(Date.now())} ET`;
+  } catch (err) {
+    meta.textContent = `Refresh failed: ${err.message}`;
+  } finally {
+    main.classList.remove('stale');
+  }
+}
+document.getElementById('refresh-btn').addEventListener('click', refresh);
+setInterval(refresh, 60_000);
+
+function renderAll() {
+  renderOverview();
+  renderPicks();
+  renderGroups();
+  renderBracket();
+  renderSoundbyte();
+  renderUsers();
+  renderAnalytics();
+}
+
+// ─── Overview ───────────────────────────────────────────────────────────────
+function statTiles(s) {
+  return el('div', { class: 'tiles' },
+    ...[['Total users', s.total], ['Active today', s.activeToday],
+        ['Active last 7 days', s.active7d], ['New last 7 days', s.newLast7d]]
+      .map(([label, v]) => el('div', { class: 'tile' },
+        el('div', { class: 'label', text: label }),
+        el('div', { class: 'value', text: fmtNum(v) }))));
+}
+
+function bracketStatusPill(status) {
+  if (status === 'active') return pill('good', '●', 'Active — voting');
+  if (status === 'submission') return pill('warning', '◔', 'Submissions open');
+  if (status === 'completed') return pill('good', '✓', 'Completed');
+  return pill('critical', '✕', 'None');
+}
+
+function renderOverview() {
+  const s = state.summary;
+  const root = document.getElementById('tab-overview');
+  root.replaceChildren(
+    statTiles(s.users),
+    el('div', { class: 'card' },
+      sticker('Generation health'),
+      el('div', { class: 'health-row' },
+        el('div', { class: 'health-item' },
+          el('span', { class: 'hl', text: `Daily Picks (${s.etDay})` }),
+          s.picksGeneratedToday ? pill('good', '✓', 'Generated') : pill('critical', '✕', 'Missing')),
+        el('div', { class: 'health-item' },
+          el('span', { class: 'hl', text: `Soundbyte (${s.gameDay})` }),
+          s.soundbyteGeneratedToday ? pill('good', '✓', 'Generated') : pill('critical', '✕', 'Missing')),
+        el('div', { class: 'health-item' },
+          el('span', { class: 'hl', text: s.bracket ? `Bracket ${s.bracket.id}` : 'Bracket' }),
+          bracketStatusPill(s.bracket?.status)))),
+    functionTracker());
+}
+
+// Scheduled Cloud Functions with last-run times inferred from Firestore traces.
+function functionStatusPill(status) {
+  if (status === 'ok') return pill('good', '✓', 'On time');
+  if (status === 'late') return pill('critical', '✕', 'Overdue');
+  if (status === 'warn') return pill('warning', '⚠', 'No trace today');
+  if (status === 'not-due') return pill('', '◔', 'Not due');
+  return pill('', '—', 'No trace');
+}
+
+function functionTracker() {
+  if (!state.functions) {
+    return el('div', { class: 'card' },
+      sticker('Scheduled functions'),
+      el('div', { class: 'empty', text: 'Restart the server (npm start) to enable the function tracker.' }));
+  }
+  const rows = (state.functions.functions || []).map((f) => el('tr', null,
+    el('td', null, el('code', { text: f.name })),
+    el('td', { class: 'secondary', text: f.schedule }),
+    el('td', { class: 'secondary',
+      text: f.lastRunAt != null ? `${fmtDateTime(f.lastRunAt)} ET`
+          : f.lastRunDay ? `${fmtDayKey(f.lastRunDay)} (day only)` : '—' }),
+    el('td', null, functionStatusPill(f.status)),
+    el('td', { class: 'muted', text: f.note || '' })));
+  return el('div', { class: 'card' },
+    sticker('Scheduled functions'),
+    el('div', { class: 'table-scroll' }, el('table', null,
+      el('thead', null, el('tr', null,
+        el('th', { text: 'Function' }), el('th', { text: 'Schedule' }),
+        el('th', { text: 'Last run' }), el('th', { text: 'Status' }),
+        el('th', { text: 'How it\'s tracked' }))),
+      el('tbody', null, ...rows))));
+}
+
+// ─── Daily Picks ────────────────────────────────────────────────────────────
+// "★ 4.2 · 5" — average stars and rating count; star glyph in the app's
+// rating yellow, numbers in text tokens.
+function starLine(stat) {
+  if (!stat || stat.count === 0) return el('span', { class: 'stars muted', text: 'No ratings yet' });
+  return el('span', { class: 'stars' },
+    el('span', { class: 'glyph', 'aria-hidden': 'true', text: '★ ' }),
+    `${stat.avg.toFixed(1)} · ${fmtNum(stat.count)} rating${stat.count === 1 ? '' : 's'}`);
+}
+
+function renderPicks() {
+  const days = state.picks;
+  const root = document.getElementById('tab-picks');
+  const today = days[0];
+
+  const todayCard = el('div', { class: 'card' },
+    sticker(`Today's picks — ${fmtDayKey(today?.day)}`));
+  if (today?.exists) {
+    const entries = Object.entries(today.picks).sort(([a], [b]) => a.localeCompare(b));
+    todayCard.append(el('div', { class: 'genre-grid' },
+      ...entries.map(([genre, p], i) => {
+        const cover = el('img', { class: 'cover', alt: '', referrerpolicy: 'no-referrer' });
+        loadPickArt(cover, p.spotifyId);
+        const chip = el('span', { class: 'genre-chip', text: genre });
+        chip.style.background = CARD_PALETTE[i % CARD_PALETTE.length];
+        return el('div', { class: 'genre-card' },
+          cover,
+          chip,
+          el('div', { class: 't', text: p.title || '—' }),
+          el('div', { class: 'a', text: p.artist || '—' }),
+          starLine(today.ratings?.genres?.[genre]),
+          p.spotifyId
+            ? el('a', { href: `https://open.spotify.com/track/${encodeURIComponent(p.spotifyId)}`,
+                        target: '_blank', rel: 'noopener', text: 'Open in Spotify ↗' })
+            : null);
+      })));
+  } else {
+    todayCard.append(el('div', { class: 'empty' },
+      pill('critical', '✕', 'Not generated yet')));
+  }
+
+  const historyRows = days.map((d) => {
+    const r = d.ratings;
+    const avgCell = el('td', { class: 'num' },
+      r && r.count > 0
+        ? el('span', { class: 'stars' },
+            el('span', { class: 'glyph', 'aria-hidden': 'true', text: '★ ' }), r.avg.toFixed(1))
+        : el('span', { class: 'muted', text: '—' }));
+    const ratersCell = el('td', { class: 'num', text: r ? fmtNum(r.raters) : '—' });
+    if (!d.exists) {
+      return el('tr', null,
+        el('td', { text: fmtDayKey(d.day) }),
+        el('td', { class: 'num', text: '0' }),
+        avgCell, ratersCell,
+        el('td', null, pill('critical', '⚠', 'Missing — no picks doc')));
+    }
+    const genres = Object.keys(d.picks);
+    const sample = genres.slice(0, 3).map((g) => d.picks[g].title).join(' · ');
+    return el('tr', null,
+      el('td', { text: fmtDayKey(d.day) }),
+      el('td', { class: 'num', text: String(genres.length) }),
+      avgCell, ratersCell,
+      el('td', { class: 'secondary', text: sample + (genres.length > 3 ? ' · …' : '') }));
+  });
+
+  root.replaceChildren(
+    todayCard,
+    el('div', { class: 'card' },
+      sticker('7-day history'),
+      el('div', { class: 'table-scroll' },
+        el('table', null,
+          el('thead', null, el('tr', null,
+            el('th', { text: 'Day' }), el('th', { class: 'num', text: 'Genres' }),
+            el('th', { class: 'num', text: '★ Avg' }), el('th', { class: 'num', text: 'Raters' }),
+            el('th', { text: 'Sample' }))),
+          el('tbody', null, ...historyRows)))));
+}
+
+// ─── Groups ─────────────────────────────────────────────────────────────────
+function fmtRelative(ms) {
+  if (ms == null) return '—';
+  const diff = ms - Date.now();
+  const abs = Math.abs(diff);
+  const past = diff < 0;
+  const MIN = 60000, HOUR = 3600000, DAY = 86400000;
+  if (abs < MIN) return past ? 'just now' : 'in <1m';
+  if (abs < HOUR) return past ? `${Math.round(abs / MIN)}m ago` : `in ${Math.round(abs / MIN)}m`;
+  if (abs < DAY) return past ? `${Math.round(abs / HOUR)}h ago` : `in ${Math.round(abs / HOUR)}h`;
+  return past ? `${Math.round(abs / DAY)}d ago` : `in ${Math.round(abs / DAY)}d`;
+}
+
+async function postJSON(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || `${path} → ${res.status}`);
+  return json;
+}
+
+// Run a queue edit after an explicit confirm; refresh on success.
+async function runQueueAction(body, confirmText) {
+  if (!window.confirm(confirmText)) return;
+  const meta = document.getElementById('refresh-meta');
+  try {
+    const result = await postJSON('/api/queue-action', body);
+    meta.textContent = `✓ ${result.message}`;
+    await refresh();
+    meta.textContent = `✓ ${result.message}`;
+  } catch (err) {
+    window.alert(`Queue action failed: ${err.message}`);
+  }
+}
+
+const QUEUE_ISSUE_PILLS = {
+  OUT_OF_ORDER: ['critical', '✕', 'Out of order'],
+  BUFFER_DISORDER: ['warning', '⚠', 'Buffer disorder'],
+  MISSED: ['warning', '⚠', 'Missed turns'],
+  NO_BUFFER: ['critical', '✕', 'No buffer — nobody can submit'],
+};
+
+function queueBlock(title, q, g, queueName) {
+  const label = queueName === 'albumQueue' ? 'album' : 'song';
+  const head = el('div', { class: 'qb-head' },
+    el('span', { class: 'qb-title', text: title }),
+    ...(q.issues.length
+      ? q.issues.map((i) => pill(...(QUEUE_ISSUE_PILLS[i] || ['warning', '⚠', i])))
+      : [pill('good', '✓', 'Healthy')]));
+
+  const c = q.counts;
+  const counts = el('div', { class: 'qb-counts',
+    text: `${fmtNum(c.filled)} filled · ${fmtNum(c.buffer)} in buffer · ${fmtNum(c.missed)} missed` });
+
+  const block = el('div', { class: 'queue-block' }, head, counts);
+
+  // Small ✕ to delete one empty slot (server refuses filled slots anyway).
+  const delBtn = (s, kind) => s.docId
+    ? el('button', { class: 'slot-del', type: 'button', title: 'Delete this empty slot',
+        'aria-label': `Delete ${s.byName}'s slot`,
+        onclick: () => runQueueAction(
+          { groupId: g.id, queue: queueName, action: 'delete_slot', slotId: s.docId },
+          `Delete ${s.byName}'s empty ${kind} ${label} slot in "${g.name}" (${fmtRelative(s.availableAt)})?`),
+        text: '✕' })
+    : null;
+
+  if (q.upcoming.length) {
+    block.append(el('div', { class: 'qb-sub', text: 'Up next' }));
+    for (const s of q.upcoming.slice(0, 5)) {
+      block.append(el('div', { class: 'slot-row' },
+        el('span', { text: s.byName || '(none)' }),
+        el('span', { class: 'when' },
+          s.live
+            ? el('span', null, el('span', { class: 'live-word', text: '▶ live — ' }),
+                `opened ${fmtRelative(s.availableAt)}`)
+            : fmtRelative(s.availableAt),
+          delBtn(s, 'upcoming'))));
+    }
+    if (q.upcoming.length > 5) {
+      block.append(el('div', { class: 'muted', text: `… ${q.upcoming.length - 5} more` }));
+    }
+  }
+
+  if (q.missedSlots.length) {
+    block.append(el('div', { class: 'qb-sub', text: 'Missed (awaiting skip)' }));
+    for (const s of q.missedSlots) {
+      block.append(el('div', { class: 'slot-row' },
+        el('span', null, el('span', { class: 'missed-word', text: '⤫ ' }), s.byName || '(none)'),
+        el('span', { class: 'when', text: fmtRelative(s.availableAt) }, delBtn(s, 'missed'))));
+    }
+  }
+
+  // Queue-edit actions (the dashboard's one write surface)
+  block.append(el('div', { class: 'qb-actions' },
+    el('button', {
+      class: 'btn', type: 'button', ...(c.missed === 0 ? { disabled: '' } : {}),
+      onclick: () => runQueueAction(
+        { groupId: g.id, queue: queueName, action: 'skip_missed' },
+        `Skip (delete) ${c.missed} missed ${label} slot(s) in "${g.name}"?\n\nSame as the skipMissedSubmissions function — missers just get a turn next cycle.`),
+      text: `Skip missed (${c.missed})` }),
+    el('button', {
+      class: 'btn danger', type: 'button',
+      onclick: () => runQueueAction(
+        { groupId: g.id, queue: queueName, action: 'rebuild' },
+        `Rebuild the ${label} buffer for "${g.name}"?\n\nKeeps all ${c.filled} submissions, deletes every empty slot, and appends one clean ${g.members.length}-member cycle in memberOrder. Fixes OUT_OF_ORDER / BUFFER_DISORDER.`),
+      text: 'Rebuild buffer' }),
+    el('button', {
+      class: 'btn', type: 'button',
+      onclick: () => {
+        const input = window.prompt(`Shift ALL ${label} slot dates in "${g.name}" by how many days?\n(e.g. -3 = earlier, 2 = later)`);
+        if (input == null) return;
+        const days = parseFloat(input.trim());
+        if (!Number.isFinite(days) || days === 0) { window.alert('Invalid or zero — cancelled.'); return; }
+        runQueueAction(
+          { groupId: g.id, queue: queueName, action: 'shift_dates', days },
+          `Shift all ${fmtNum(c.filled + c.buffer + c.missed)} ${label} slots in "${g.name}" by ${days > 0 ? '+' : ''}${days} day(s)?`);
+      },
+      text: 'Shift dates…' })));
+
+  if (q.recent.length) {
+    block.append(el('div', { class: 'qb-sub', text: 'Recent' }));
+    for (const r of q.recent.slice().reverse()) {
+      block.append(el('div', { class: 'slot-row' },
+        el('span', { class: 'song-cell' },
+          artThumb(r.albumArt),
+          el('span', { class: 'secondary', text: r.artist ? `${r.title} — ${r.artist}` : (r.title || '—') })),
+        el('span', { class: 'when', text: r.byName || '' })));
+    }
+  }
+  return block;
+}
+
+function renderGroups() {
+  const data = state.groups;
+  const root = document.getElementById('tab-groups');
+  root.replaceChildren();
+  if (!data) {
+    root.append(el('div', { class: 'card' },
+      sticker('Groups'),
+      el('div', { class: 'empty', text: 'Restart the server (npm start) to enable group tracking.' })));
+    return;
+  }
+  if (!data.groups.length) {
+    root.append(el('div', { class: 'card' },
+      sticker('Groups'), el('div', { class: 'empty', text: 'No groups yet.' })));
+    return;
+  }
+  for (const g of data.groups) {
+    const card = el('div', { class: 'card' },
+      el('div', { class: 'group-head' },
+        g.emoji ? el('span', { class: 'group-emoji', text: g.emoji }) : null,
+        sticker(g.name),
+        g.hasIssues ? pill('warning', '⚠', 'Needs attention') : pill('good', '✓', 'Healthy')),
+      el('div', { class: 'group-meta' },
+        `${g.members.length} member${g.members.length === 1 ? '' : 's'} · created ${fmtDate(g.createdAt)}`,
+        g.inviteCode ? ` · invite ${g.inviteCode}` : '',
+        g.spotifyPlaylistId
+          ? el('span', null, ' · ', el('a', {
+              href: `https://open.spotify.com/playlist/${encodeURIComponent(g.spotifyPlaylistId)}`,
+              target: '_blank', rel: 'noopener', text: 'playlist ↗' }))
+          : ' · no playlist yet'),
+      el('div', { class: 'member-row' },
+        ...g.members.map((m) => el('span', { class: 'member-chip' },
+          avatar(m.photoURL, m.displayName), m.displayName))),
+      el('div', { class: 'queue-grid' },
+        queueBlock('Songs — daily', g.songs, g, 'queue'),
+        queueBlock('Albums — weekly', g.albums, g, 'albumQueue')));
+    root.append(card);
+  }
+}
+
+// ─── Bracket ────────────────────────────────────────────────────────────────
+const ROUND_LABELS = { qf: 'Quarterfinals', sf: 'Semifinals', final: 'Final', f: 'Final' };
+
+function entrantRow(name, sub, votes, maxVotes, isWinner) {
+  const song = sub?.song;
+  const track = el('div', { class: 'votebar-track' });
+  const bar = el('div', { class: 'votebar' });
+  bar.style.width = `${maxVotes > 0 ? Math.round((votes / maxVotes) * 100) : 0}%`;
+  track.append(bar);
+  const barWrap = el('div', { class: 'votebar-wrap' },
+    track, el('span', { class: 'votebar-val', text: fmtNum(votes) }));
+  attachTooltip(barWrap, () => [
+    ['tv', `${fmtNum(votes)} vote${votes === 1 ? '' : 's'}`],
+    ['tl', name || '(unknown)'],
+  ]);
+  return el('div', { class: 'entrant' },
+    artThumb(song?.albumArt),
+    el('div', { class: 'info' },
+      el('div', { class: 'who' },
+        name || el('span', { class: 'muted', text: '(unknown)' }),
+        isWinner ? el('span', { class: 'win-ic', 'aria-label': 'winner', text: ' ✓' }) : null),
+      el('div', { class: 'song', text: song ? `${song.title} — ${song.artist}` : '' }),
+      barWrap));
+}
+
+function renderBracket() {
+  const data = state.bracket;
+  const root = document.getElementById('tab-bracket');
+  root.replaceChildren();
+
+  if (!data.current) {
+    root.append(el('div', { class: 'card' }, el('div', { class: 'empty', text: 'No brackets found.' })));
+    return;
+  }
+  const { doc, submissions, matchups, totalVotes } = data.current;
+  const subByUser = new Map(submissions.map((s) => [s.userId, s]));
+
+  root.append(el('div', { class: 'card' },
+    sticker(`Current bracket — ${doc.id}`),
+    el('div', null, el('span', { class: 'muted', text: 'Prompt: ' }),
+      el('strong', { text: doc.prompt || '—' })),
+    el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px' },
+      bracketStatusPill(doc.status),
+      doc.currentRound ? el('span', { class: 'secondary',
+        text: `Round: ${ROUND_LABELS[doc.currentRound] || doc.currentRound}` }) : null,
+      doc.roundEndsAt && doc.status === 'active'
+        ? el('span', { class: 'secondary', 'data-countdown': String(doc.roundEndsAt),
+            text: `Round ends in ${fmtCountdown(doc.roundEndsAt)} (${fmtDateTime(doc.roundEndsAt)} ET)` })
+        : null,
+      doc.status === 'submission' && doc.submissionsCloseAt
+        ? el('span', { class: 'secondary',
+            text: `Submissions close ${fmtDateTime(doc.submissionsCloseAt)} ET` }) : null,
+      doc.winnerId ? el('span', { class: 'secondary',
+        text: `Winner: ${nameOf(doc.winnerId, subByUser, data)} ✓` }) : null,
+      el('span', { class: 'muted', text: `${fmtNum(totalVotes)} total votes` }))));
+
+  if (matchups.length > 0) {
+    const board = el('div', { class: 'card' }, sticker('Matchups'));
+    for (const round of ['qf', 'sf', 'final']) {
+      const inRound = matchups
+        .filter((m) => m.round === round || (round === 'final' && m.round === 'f'))
+        .sort((a, b) => (a.roundIndex ?? 0) - (b.roundIndex ?? 0));
+      if (inRound.length === 0) continue;
+      board.append(el('div', { class: 'round-title', text: ROUND_LABELS[round] }));
+      board.append(el('div', { class: 'matchup-grid' }, ...inRound.map((m) => {
+        const max = Math.max(m.topVotes || 0, m.botVotes || 0);
+        return el('div', { class: 'matchup' },
+          entrantRow(m.topName, subByUser.get(m.topUserId), m.topVotes || 0, max, m.winner === 'top'),
+          el('hr', { class: 'vs-rule' }),
+          entrantRow(m.botName, subByUser.get(m.botUserId), m.botVotes || 0, max, m.winner === 'bot'));
+      })));
+    }
+    root.append(board);
+  }
+
+  const subRows = submissions
+    .slice()
+    .sort((a, b) => (a.submittedAt || 0) - (b.submittedAt || 0))
+    .map((s) => el('tr', null,
+      el('td', null,
+        s.displayName || el('span', { class: 'muted', text: s.userId }),
+        s.isBot ? el('span', { class: 'bot-badge', text: 'BOT' }) : null),
+      el('td', null, el('div', { class: 'song-cell' },
+        artThumb(s.song?.albumArt),
+        el('span', { class: 'secondary', text: s.song ? `${s.song.title} — ${s.song.artist}` : '—' }))),
+      el('td', { class: 'muted', text: fmtDateTime(s.submittedAt) })));
+  root.append(el('div', { class: 'card' },
+    sticker(`Submissions (${submissions.length})`),
+    subRows.length
+      ? el('div', { class: 'table-scroll' }, el('table', null,
+          el('thead', null, el('tr', null,
+            el('th', { text: 'Submitter' }), el('th', { text: 'Song' }), el('th', { text: 'Submitted' }))),
+          el('tbody', null, ...subRows)))
+      : el('div', { class: 'empty', text: 'No submissions yet.' })));
+
+  const histRows = data.history.map((h) => el('tr', null,
+    el('td', { text: h.id }),
+    el('td', { class: 'secondary', text: h.prompt || '—' }),
+    el('td', null, h.winnerName
+      ? el('span', null, h.winnerName, el('span', { class: 'win-ic', text: ' ✓' }))
+      : el('span', { class: 'muted', text: '—' })),
+    el('td', { class: 'muted', text: fmtDate(h.createdAt) })));
+  root.append(el('div', { class: 'card' },
+    sticker('History'),
+    histRows.length
+      ? el('div', { class: 'table-scroll' }, el('table', null,
+          el('thead', null, el('tr', null,
+            el('th', { text: 'Bracket' }), el('th', { text: 'Prompt' }),
+            el('th', { text: 'Winner' }), el('th', { text: 'Created' }))),
+          el('tbody', null, ...histRows)))
+      : el('div', { class: 'empty', text: 'No past brackets.' })));
+}
+
+function nameOf(userId, subByUser, data) {
+  const sub = subByUser.get(userId);
+  if (sub?.displayName) return sub.displayName;
+  const m = data.current.matchups.find((m) => m.topUserId === userId || m.botUserId === userId);
+  if (m) return m.topUserId === userId ? (m.topName || userId) : (m.botName || userId);
+  return userId;
+}
+
+// Live countdown tick (updates text only, no re-render)
+setInterval(() => {
+  for (const n of document.querySelectorAll('[data-countdown]')) {
+    const t = Number(n.dataset.countdown);
+    n.textContent = `Round ends in ${fmtCountdown(t)} (${fmtDateTime(t)} ET)`;
+  }
+}, 1000);
+
+// ─── Soundbyte ──────────────────────────────────────────────────────────────
+function renderSoundbyte() {
+  const days = state.soundbyte;
+  const root = document.getElementById('tab-soundbyte');
+  root.replaceChildren();
+  const today = days[0];
+
+  const answer = el('div', { class: 'card' },
+    sticker(`Today's Soundbyte — ${fmtDayKey(today?.day)}`));
+  if (today?.song) {
+    answer.append(el('div', { class: 'answer' },
+      today.song.albumArt
+        ? el('img', { src: today.song.albumArt, alt: 'Album art', referrerpolicy: 'no-referrer' })
+        : null,
+      el('div', null,
+        el('div', { class: 't', text: today.song.title }),
+        el('div', { class: 'a', text: today.song.artist }),
+        today.puzzleNumber != null
+          ? el('div', null, el('span', { class: 'p', text: `Puzzle #${today.puzzleNumber}` }))
+          : null)));
+  } else {
+    answer.append(el('div', { class: 'empty' }, pill('critical', '✕', 'Not generated yet')));
+  }
+  root.append(answer);
+
+  const solvers = (today?.results || []).filter((r) => r.solved);
+  const avgGuesses = solvers.length
+    ? (solvers.reduce((a, r) => a + (r.guessCount || 0), 0) / solvers.length).toFixed(1)
+    : null;
+  root.append(el('div', { class: 'tiles' },
+    ...[['Players today', fmtNum(today?.players)],
+        ['Solve rate', fmtPct(today?.solveRate)],
+        ['Avg guesses (solvers)', avgGuesses ?? '—']]
+      .map(([label, v]) => el('div', { class: 'tile' },
+        el('div', { class: 'label', text: label }),
+        el('div', { class: 'value', text: String(v) })))));
+
+  if (today) {
+    const dist = today.guessDistribution;
+    const bins = [['1', dist['1']], ['2', dist['2']], ['3', dist['3']],
+                  ['4', dist['4']], ['5', dist['5']], ['X', dist.fail]];
+    const max = Math.max(1, ...bins.map(([, v]) => v));
+    const chart = el('div', { class: 'dist-chart', role: 'img',
+      'aria-label': 'Guess distribution for today' });
+    for (const [label, value] of bins) {
+      const bar = el('div', { class: `dist-bar${label === 'X' ? ' fail' : ''}` });
+      bar.style.height = `${Math.max(value > 0 ? 6 : 2, Math.round((value / max) * 130))}px`;
+      const col = el('div', { class: 'dist-col' },
+        el('span', { class: 'dist-val', text: fmtNum(value) }), bar);
+      attachTooltip(col, () => [
+        ['tv', `${fmtNum(value)} player${value === 1 ? '' : 's'}`],
+        ['tl', label === 'X' ? 'Did not solve' : `Solved in ${label}`],
+      ]);
+      chart.append(col);
+    }
+    root.append(el('div', { class: 'card' },
+      sticker('Guess distribution (today)'),
+      chart,
+      el('div', { class: 'dist-axis' },
+        ...bins.map(([label]) => el('span', { text: label })))));
+  }
+
+  const resRows = (today?.results || []).map((r, i) => el('tr', null,
+    el('td', { class: 'num', text: String(i + 1) }),
+    el('td', null, el('div', { class: 'user-cell' },
+      avatar(r.photoURL, r.displayName),
+      el('span', { text: r.displayName || r.uid }))),
+    el('td', { class: 'num', text: r.solved ? String(r.guessCount) : 'X' }),
+    el('td', null, r.solved ? pill('good', '✓', 'Solved') : pill('critical', '✕', 'Failed')),
+    el('td', { class: 'muted', text: fmtTime(r.finishedAt) })));
+  root.append(el('div', { class: 'card' },
+    sticker("Today's results"),
+    resRows.length
+      ? el('div', { class: 'table-scroll' }, el('table', null,
+          el('thead', null, el('tr', null,
+            el('th', { class: 'num', text: '#' }), el('th', { text: 'Player' }),
+            el('th', { class: 'num', text: 'Guesses' }), el('th', { text: 'Result' }),
+            el('th', { text: 'Finished (ET)' }))),
+          el('tbody', null, ...resRows)))
+      : el('div', { class: 'empty', text: 'No plays yet today.' })));
+
+  const histRows = days.map((d) => el('tr', null,
+    el('td', { text: fmtDayKey(d.day) }),
+    el('td', { class: 'num', text: d.puzzleNumber != null ? `#${d.puzzleNumber}` : '—' }),
+    d.song
+      ? el('td', null, el('div', { class: 'song-cell' },
+          artThumb(d.song.albumArt),
+          el('span', { class: 'secondary', text: `${d.song.title} — ${d.song.artist}` })))
+      : el('td', null, pill('critical', '⚠', 'Missing')),
+    el('td', { class: 'num', text: fmtNum(d.players) }),
+    el('td', { class: 'num', text: fmtPct(d.solveRate) })));
+  root.append(el('div', { class: 'card' },
+    sticker('7-day history'),
+    el('div', { class: 'table-scroll' }, el('table', null,
+      el('thead', null, el('tr', null,
+        el('th', { text: 'Day' }), el('th', { class: 'num', text: 'Puzzle' }),
+        el('th', { text: 'Song' }), el('th', { class: 'num', text: 'Players' }),
+        el('th', { class: 'num', text: 'Solve rate' }))),
+      el('tbody', null, ...histRows)))));
+}
+
+// ─── Users ──────────────────────────────────────────────────────────────────
+let userSort = { key: 'lastOpenedAt', dir: -1 };
+const USER_COLUMNS = [
+  ['displayName', 'User', false],
+  ['email', 'Email', false],
+  ['musicPlatform', 'Platform', false],
+  ['connected', 'Connected', false],
+  ['streakCount', 'Streak', true],
+  ['bracketWins', 'Wins', true],
+  ['createdAt', 'Joined', true],
+  ['lastOpenedAt', 'Last opened', true],
+  ['hasOnboarded', 'Onboarded', false],
+  ['hasPushToken', 'Push', false],
+];
+
+function renderUsers() {
+  const data = state.users;
+  const root = document.getElementById('tab-users');
+
+  const sorted = data.users.slice().sort((a, b) => {
+    const k = userSort.key;
+    const va = k === 'connected' ? (a.spotifyConnected + a.appleMusicConnected) : a[k];
+    const vb = k === 'connected' ? (b.spotifyConnected + b.appleMusicConnected) : b[k];
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === 'string') return va.localeCompare(vb) * userSort.dir;
+    return (va - vb) * userSort.dir;
+  });
+
+  const head = el('tr', null, ...USER_COLUMNS.map(([key, label, num]) =>
+    el('th', {
+      class: `sortable${num ? ' num' : ''}`,
+      onclick: () => {
+        if (userSort.key === key) userSort.dir *= -1;
+        else userSort = { key, dir: key === 'displayName' || key === 'email' ? 1 : -1 };
+        renderUsers();
+      },
+      text: label + (userSort.key === key ? (userSort.dir === 1 ? ' ↑' : ' ↓') : ''),
+    })));
+
+  const rows = sorted.map((u) => {
+    const connected = [u.spotifyConnected && 'Spotify', u.appleMusicConnected && 'Apple']
+      .filter(Boolean).join(', ');
+    return el('tr', null,
+      el('td', null, el('div', { class: 'user-cell' },
+        avatar(u.photoURL, u.displayName || u.username),
+        el('span', null,
+          el('span', { text: u.displayName || '(no name)' }),
+          u.username ? el('div', { class: 'un', text: `@${u.username}` }) : null))),
+      el('td', { class: 'secondary', text: u.email || '—' }),
+      el('td', { class: 'secondary',
+        text: u.musicPlatform === 'apple_music' ? 'Apple Music'
+            : u.musicPlatform === 'spotify' ? 'Spotify' : '—' }),
+      el('td', { class: 'secondary', text: connected || '—' }),
+      el('td', { class: 'num', text: `${fmtNum(u.streakCount)} / ${fmtNum(u.streakLongest)}` }),
+      el('td', { class: 'num', text: fmtNum(u.bracketWins) }),
+      el('td', { class: 'muted num', text: fmtDate(u.createdAt) }),
+      el('td', { class: 'muted num', text: fmtDateTime(u.lastOpenedAt) }),
+      el('td', { text: u.hasOnboarded ? '✓' : '—' }),
+      el('td', { text: u.hasPushToken ? '✓' : '—' }));
+  });
+
+  root.replaceChildren(
+    statTiles(data.summary),
+    el('div', { class: 'card' },
+      sticker(`All users (${data.users.length})`),
+      el('div', { class: 'table-scroll' }, el('table', null,
+        el('thead', null, head), el('tbody', null, ...rows)))));
+}
+
+// ─── Analytics (GA4) ────────────────────────────────────────────────────────
+function fmtGaDate(yyyymmdd) {
+  const y = Number(yyyymmdd.slice(0, 4)), m = Number(yyyymmdd.slice(4, 6)), d = Number(yyyymmdd.slice(6, 8));
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+    .format(Date.UTC(y, m - 1, d));
+}
+
+function renderAnalytics() {
+  const data = state.analytics;
+  const root = document.getElementById('tab-analytics');
+  root.replaceChildren();
+
+  if (!data) {
+    root.append(el('div', { class: 'card' },
+      sticker('Analytics'),
+      el('div', { class: 'empty', text: 'Restart the server (npm start) to enable analytics.' })));
+    return;
+  }
+
+  if (!data.configured) {
+    root.append(el('div', { class: 'card' },
+      sticker('Analytics — setup needed'),
+      el('div', { class: 'secondary', text: data.reason }),
+      el('ol', { class: 'setup-steps' },
+        el('li', null, 'Open Google Analytics for this Firebase project → Admin → Property access management'),
+        el('li', null, 'Add this service account as a ', el('strong', { text: 'Viewer' }), ': ',
+          el('code', { text: data.serviceAccountEmail })),
+        el('li', null, 'Refresh this page — realtime events appear within minutes; daily reports can lag 24–48h after first setup')),
+      el('div', { class: 'group-meta', style: 'margin-top:12px',
+        text: 'Custom events the app logs: sign_up, login, platform_connected, game_completed, group_created, group_joined, song_submitted, share (plus GA4 automatic events).' })));
+    return;
+  }
+
+  const todayRow = data.daily[data.daily.length - 1];
+  const events7d = data.daily.reduce((a, d) => a + d.eventCount, 0);
+  root.append(el('div', { class: 'tiles' },
+    ...[['Active users today', fmtNum(todayRow?.activeUsers ?? 0)],
+        ['Events (7 days)', fmtNum(events7d)],
+        ['Events (last 30 min)', data.realtime ? fmtNum(data.realtime.total) : '—']]
+      .map(([label, v]) => el('div', { class: 'tile' },
+        el('div', { class: 'label', text: label }),
+        el('div', { class: 'value', text: String(v) })))));
+
+  // Daily active users — single series, direct labels, per-bar tooltips
+  if (data.daily.length) {
+    const max = Math.max(1, ...data.daily.map((d) => d.activeUsers));
+    const chart = el('div', { class: 'dist-chart', role: 'img',
+      'aria-label': 'Active users per day, last 7 days' });
+    for (const d of data.daily) {
+      const bar = el('div', { class: 'dist-bar blue' });
+      bar.style.height = `${Math.max(d.activeUsers > 0 ? 6 : 2, Math.round((d.activeUsers / max) * 130))}px`;
+      const col = el('div', { class: 'dist-col' },
+        el('span', { class: 'dist-val', text: fmtNum(d.activeUsers) }), bar);
+      attachTooltip(col, () => [
+        ['tv', `${fmtNum(d.activeUsers)} active user${d.activeUsers === 1 ? '' : 's'}`],
+        ['tl', `${fmtGaDate(d.date)} · ${fmtNum(d.eventCount)} events`],
+      ]);
+      chart.append(col);
+    }
+    root.append(el('div', { class: 'card' },
+      sticker('Active users — last 7 days'),
+      chart,
+      el('div', { class: 'dist-axis' },
+        ...data.daily.map((d) => el('span', { text: fmtGaDate(d.date) })))));
+  }
+
+  // Realtime (last 30 minutes)
+  const rt = data.realtime;
+  root.append(el('div', { class: 'card' },
+    sticker('Realtime — last 30 min'),
+    rt && rt.events.length
+      ? el('div', { class: 'table-scroll' }, el('table', null,
+          el('thead', null, el('tr', null,
+            el('th', { text: 'Event' }), el('th', { class: 'num', text: 'Count' }))),
+          el('tbody', null, ...rt.events.map((e) => el('tr', null,
+            el('td', null, el('code', { text: e.name })),
+            el('td', { class: 'num', text: fmtNum(e.count) }))))))
+      : el('div', { class: 'empty', text: rt ? 'No events in the last 30 minutes.' : 'Realtime report unavailable.' })));
+
+  // 7-day events table
+  root.append(el('div', { class: 'card' },
+    sticker('Events — last 7 days'),
+    data.events.length
+      ? el('div', { class: 'table-scroll' }, el('table', null,
+          el('thead', null, el('tr', null,
+            el('th', { text: 'Event' }), el('th', { class: 'num', text: 'Count' }),
+            el('th', { class: 'num', text: 'Users' }))),
+          el('tbody', null, ...data.events.map((e) => el('tr', null,
+            el('td', null, el('code', { text: e.name })),
+            el('td', { class: 'num', text: fmtNum(e.count) }),
+            el('td', { class: 'num', text: fmtNum(e.users) }))))))
+      : el('div', { class: 'empty',
+          text: 'No events reported yet — standard reports can lag 24–48h after first setup.' })));
+}
+
+// ─── Boot ───────────────────────────────────────────────────────────────────
+document.getElementById('logo').addEventListener('error', (e) => e.target.remove());
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "music-daily-admin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local read-only admin dashboard for the Music Daily app",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}
